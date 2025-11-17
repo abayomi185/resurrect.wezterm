@@ -71,10 +71,19 @@ end
 -- Create the folder if it does not exist
 ---@param path string
 function utils.ensure_folder_exists(path)
+	-- Normalize path separators
+	local normalized_path = path:gsub("[/\\]+", utils.separator)
+
 	if utils.is_windows then
-		os.execute('mkdir /p "' .. path:gsub("/", "\\" .. '"'))
+		-- Use PowerShell with hidden window to avoid flashing console
+		local escaped_path = normalized_path:gsub('"', '`"')
+		os.execute(
+			'powershell.exe -WindowStyle Hidden -Command "New-Item -ItemType Directory -Force -Path \\"'
+				.. escaped_path
+				.. '\\" | Out-Null"'
+		)
 	else
-		os.execute('mkdir -p "' .. path .. '"')
+		os.execute('mkdir -p "' .. normalized_path .. '" 2>/dev/null || true')
 	end
 end
 
@@ -135,7 +144,7 @@ function utils.tbl_deep_extend(behavior, ...)
 						result[k] = v
 					end
 				end
-			-- "keep" keeps the leftmost value, which is already in result
+				-- "keep" keeps the leftmost value, which is already in result
 			else
 				-- Key doesn't exist in result yet, add it
 				if type(v) == "table" then
