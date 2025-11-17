@@ -75,10 +75,9 @@ function utils.ensure_folder_exists(path)
 	local normalized_path = path:gsub("[/\\]+", utils.separator)
 
 	if utils.is_windows then
-		-- Use PowerShell with hidden window to avoid flashing console
 		local escaped_path = normalized_path:gsub('"', '`"')
 		os.execute(
-			'powershell.exe -WindowStyle Hidden -Command "New-Item -ItemType Directory -Force -Path \\"'
+			'conhost.exe --headless powershell.exe -Command "New-Item -ItemType Directory -Force -Path \\"'
 				.. escaped_path
 				.. '\\" | Out-Null"'
 		)
