@@ -19,7 +19,7 @@ function pub.write_and_save_current_window()
 		pub.write_all_chars(pane)
 		mux_win:set_title("TEST_WRITING_CHARS")
 		local state = resurrect.window_state.get_window_state(mux_win)
-		resurrect.save_state(state)
+		resurrect.state_manager.save_state(state)
 		wezterm.log_info("SAVED THE WINDOW AS TEST_WRITING_CHARS")
 	end)
 end
