@@ -111,11 +111,10 @@ function pub.load_json(file_path)
 			wezterm.emit("resurrect.file_io.decrypt.finished", file_path)
 		end
 	else
-		local lines = {}
-		for line in io.lines(file_path) do
-			table.insert(lines, line)
+		local ok, output = pub.read_file(file_path)
+		if ok then
+			json = output:gsub("[\r\n]", "")
 		end
-		json = table.concat(lines)
 	end
 	if not json then
 		return nil

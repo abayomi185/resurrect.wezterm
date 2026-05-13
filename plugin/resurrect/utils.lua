@@ -68,21 +68,38 @@ function utils.execute(cmd)
 	end
 end
 
+local function normalize_path_separators(path)
+	local normalized_path = path:gsub("[/\\]+", utils.separator)
+	if utils.is_windows and path:match("^[/\\][/\\]") then
+		return utils.separator .. normalized_path
+	end
+	return normalized_path
+end
+
 -- Create the folder if it does not exist
 ---@param path string
 function utils.ensure_folder_exists(path)
-	-- Normalize path separators
-	local normalized_path = path:gsub("[/\\]+", utils.separator)
+	-- Normalize path separators without collapsing a UNC root (\\server\share).
+	local normalized_path = normalize_path_separators(path)
 
 	if utils.is_windows then
-		local escaped_path = normalized_path:gsub('"', '`"')
-		os.execute(
-			'conhost.exe --headless powershell.exe -Command "New-Item -ItemType Directory -Force -Path \\"'
-				.. escaped_path
-				.. '\\" | Out-Null"'
-		)
+		local escaped_path = normalized_path:gsub("'", "''")
+		local success, _, stderr = wezterm.run_child_process({
+			"powershell.exe",
+			"-NoProfile",
+			"-Command",
+			"New-Item -ItemType Directory -Force -Path '" .. escaped_path .. "' | Out-Null",
+		})
+		if not success then
+			wezterm.emit("resurrect.error", "Failed to create directory: " .. normalized_path .. ": " .. tostring(stderr))
+			wezterm.log_error("Failed to create directory: " .. normalized_path .. ": " .. tostring(stderr))
+		end
 	else
-		os.execute('mkdir -p "' .. normalized_path .. '" 2>/dev/null || true')
+		local success, _, stderr = wezterm.run_child_process({ "mkdir", "-p", normalized_path })
+		if not success then
+			wezterm.emit("resurrect.error", "Failed to create directory: " .. normalized_path .. ": " .. tostring(stderr))
+			wezterm.log_error("Failed to create directory: " .. normalized_path .. ": " .. tostring(stderr))
+		end
 	end
 end
 

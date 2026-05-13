@@ -4,6 +4,19 @@ local utils = require("resurrect.utils")
 
 local pub = {}
 
+local function get_state_file_name(file_name)
+	local name = tostring(file_name):gsub("[/\\]+", "+")
+	if utils.is_windows then
+		name = name:gsub("[:<>\"|?*]+", "+")
+		name = name:gsub("[%z\1-\31]+", "+")
+		name = name:gsub("[%. ]+$", "")
+	end
+	if name == "" then
+		return "unnamed"
+	end
+	return name
+end
+
 ---@param file_name string
 ---@param type string
 ---@param opt_name string?
@@ -16,7 +29,7 @@ local function get_file_path(file_name, type, opt_name)
 		"%s%s" .. utils.separator .. "%s.json",
 		pub.save_state_dir,
 		type,
-		file_name:gsub(utils.separator, "+")
+		get_state_file_name(file_name)
 	)
 end
 
