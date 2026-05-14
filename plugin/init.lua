@@ -15,7 +15,7 @@ local function init()
 	}
 	local plugin_path = dev.setup(opts)
 
-	require("resurrect.state_manager").change_state_save_dir(plugin_path .. separator .. "state" .. separator)
+	require("resurrect.state_manager").save_state_dir = plugin_path .. separator .. "state" .. separator
 
 	-- Export submodules
 	pub.workspace_state = require("resurrect.workspace_state")
