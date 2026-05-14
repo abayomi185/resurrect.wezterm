@@ -67,6 +67,63 @@ local function pop_connected_right(root, panes)
 	end
 end
 
+local function emit_capture_error(message)
+	wezterm.log_warn(message)
+	wezterm.emit("resurrect.error", message)
+end
+
+local function get_alt_screen_active(pane)
+	local ok, alt_screen_active = pcall(function()
+		return pane:is_alt_screen_active()
+	end)
+	if ok then
+		return alt_screen_active
+	end
+	emit_capture_error("Failed to determine pane alt-screen state: " .. tostring(alt_screen_active))
+	return false
+end
+
+local function get_process_info(pane)
+	local ok, process_info = pcall(function()
+		return pane:get_foreground_process_info()
+	end)
+	if not ok then
+		emit_capture_error("Failed to capture pane process info: " .. tostring(process_info))
+		return nil
+	end
+	if type(process_info) ~= "table" then
+		return nil
+	end
+	process_info.children = nil
+	process_info.pid = nil
+	process_info.ppid = nil
+	return process_info
+end
+
+local function get_scrollback_text(pane)
+	local ok, dimensions = pcall(function()
+		return pane:get_dimensions()
+	end)
+	if not ok or not dimensions then
+		emit_capture_error("Failed to capture pane dimensions: " .. tostring(dimensions))
+		return nil
+	end
+
+	local nlines = dimensions.scrollback_rows or 0
+	if nlines > pub.max_nlines then
+		nlines = pub.max_nlines
+	end
+
+	local text_ok, text = pcall(function()
+		return pane:get_lines_as_escapes(nlines)
+	end)
+	if not text_ok then
+		emit_capture_error("Failed to capture pane scrollback: " .. tostring(text))
+		return nil
+	end
+	return text
+end
+
 ---@param root pane_tree | nil
 ---@param panes PaneInformation[]
 ---@return pane_tree | nil
@@ -91,24 +148,11 @@ local function insert_panes(root, panes)
 			end
 		end
 
-		if domain == "local" then
-			-- pane:inject_output() is unavailable for non-local domains,
-			-- only saving local scrollback because it would slow down the process
-			-- See: https://github.com/MLFlexer/resurrect.wezterm/issues/41
-			root.alt_screen_active = root.pane:is_alt_screen_active()
-			if root.alt_screen_active then
-				local process_info = root.pane:get_foreground_process_info()
-				process_info.children = nil
-				process_info.pid = nil
-				process_info.ppid = nil
-				root.process = process_info
-			else
-				local nlines = root.pane:get_dimensions().scrollback_rows
-				if nlines > pub.max_nlines then
-					nlines = pub.max_nlines
-				end
-				root.text = root.pane:get_lines_as_escapes(nlines)
-			end
+		root.alt_screen_active = get_alt_screen_active(root.pane)
+		if root.alt_screen_active then
+			root.process = get_process_info(root.pane)
+		else
+			root.text = get_scrollback_text(root.pane)
 		end
 	end
 

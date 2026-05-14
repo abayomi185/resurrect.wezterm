@@ -150,10 +150,16 @@ function pub.default_on_pane_restore(pane_tree)
 	local pane = pane_tree.pane
 
 	-- Spawn process if using alt screen, otherwise restore text
-	if pane_tree.alt_screen_active then
+	if pane_tree.alt_screen_active and pane_tree.process and pane_tree.process.argv then
 		pane:send_text(wezterm.shell_join_args(pane_tree.process.argv) .. "\r\n")
 	elseif pane_tree.text then
-		pane:inject_output(pane_tree.text:gsub("%s+$", ""))
+		local ok, err = pcall(function()
+			pane:inject_output(pane_tree.text:gsub("%s+$", ""))
+		end)
+		if not ok then
+			wezterm.emit("resurrect.error", "Failed to restore pane scrollback: " .. tostring(err))
+			wezterm.log_error("Failed to restore pane scrollback: " .. tostring(err))
+		end
 	end
 end
 
