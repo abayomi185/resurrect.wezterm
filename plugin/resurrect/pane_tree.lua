@@ -26,21 +26,20 @@ end
 ---@param root PaneInformation
 ---@param pane PaneInformation
 ---@return boolean
-local function is_right(root, pane)
-	if root.left + root.width < pane.left then
-		return true
-	end
-	return false
-end
-
----@param root PaneInformation
----@param pane PaneInformation
----@return boolean
 local function is_bottom(root, pane)
 	if root.top + root.height < pane.top then
 		return true
 	end
 	return false
+end
+
+---pops the pane at index i, or the first pane if the layout is not exactly
+---adjacent, so that a pane is never silently dropped from the tree
+---@param panes PaneInformation[]
+---@param i integer|nil
+---@return pane_tree | nil
+local function pop_or_first(panes, i)
+	return table.remove(panes, i or 1)
 end
 
 ---@param root pane_tree
@@ -49,10 +48,10 @@ end
 local function pop_connected_bottom(root, panes)
 	for i, pane in ipairs(panes) do
 		if root.left == pane.left and root.top + root.height + 1 == pane.top then
-			table.remove(panes, i)
-			return pane
+			return pop_or_first(panes, i)
 		end
 	end
+	return pop_or_first(panes)
 end
 
 ---@param root pane_tree
@@ -61,10 +60,10 @@ end
 local function pop_connected_right(root, panes)
 	for i, pane in ipairs(panes) do
 		if root.top == pane.top and root.left + root.width + 1 == pane.left then
-			table.remove(panes, i)
-			return pane
+			return pop_or_first(panes, i)
 		end
 	end
+	return pop_or_first(panes)
 end
 
 ---@param root pane_tree | nil
@@ -118,13 +117,17 @@ local function insert_panes(root, panes)
 		return root
 	end
 
+	-- Restoring splits the root's region into a full width bottom part and a top
+	-- part holding the root and its right subtree, so every remaining pane belongs
+	-- to exactly one of the two branches. Assigning a pane to both branches (e.g.
+	-- the bottom right pane of a 2x2 grid, which is both right of and below the
+	-- root) makes it be visited twice, and the second visit sees root.pane cleared.
 	local right, bottom = {}, {}
 	for _, pane in ipairs(panes) do
-		if is_right(root, pane) then
-			table.insert(right, pane)
-		end
 		if is_bottom(root, pane) then
 			table.insert(bottom, pane)
+		else
+			table.insert(right, pane)
 		end
 	end
 
